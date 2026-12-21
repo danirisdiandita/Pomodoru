@@ -7,13 +7,13 @@
     {
       "binding": "DB",
       "database_name": "pomodoru",
-      // Placeholder: replace with the id printed by `wrangler d1 create pomodoru` before deploying.
+      // Placeholder: replace with the id printed by `wrangler d1 create pomodoru` (DEPLOY.md step 2).
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
   // Production default. `.dev.vars` switches local dev to AUTH_MODE=dev.
-  // ACCESS_TEAM_DOMAIN and ACCESS_AUD are set per deployment (see README).
+  // ACCESS_TEAM_DOMAIN and ACCESS_AUD are Worker secrets (see DEPLOY.md).
   "vars": {
     "AUTH_MODE": "access"
   },
