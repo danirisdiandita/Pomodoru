@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Pomodoru
+Comment=Pomodoro timer with a yearly focus heatmap
+Exec=pomodoru
+Icon=pomodoru
+Terminal=false
+Categories=Utility;
+StartupWMClass=pomodoru

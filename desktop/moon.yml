@@ -17,6 +17,11 @@ tasks:
       - Cargo.toml
       - Cargo.lock
       - rust-toolchain.toml
+  package:
+    command: bash scripts/package-deb.sh
+    options:
+      cache: false
+      runInCI: false
   test:
     command: cargo test
     inputs:
