@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { uuid } from "expo";
 import { useEffect, useEffectEvent } from "react";
 import { AppState } from "react-native";
+import { ensureNotificationPermission } from "@/lib/notificationPermission";
 import { getTimer, putTimer } from "@/services/timerService";
 import { useStore } from "@/state/persisted";
 import { settingsStore, timerStore, type Durations } from "@/state/stores";
@@ -11,7 +12,7 @@ import { useAuth } from "./useAuth";
 import { useProjectName } from "./useProjects";
 import { queryKeys } from "./queryKeys";
 import { useSyncSessions } from "./useSyncSessions";
-import { useUpdateSettings } from "./useMe";
+import { useMe, useUpdateSettings } from "./useMe";
 
 const plannedSeconds = (phase: Phase, durations: Durations) =>
   60 *
@@ -49,6 +50,7 @@ export function useTimer() {
   };
 
   const start = (phase: Phase, projectId: string | null) => {
+    void ensureNotificationPermission();
     const at = Date.now();
     if (timerStore.get().status === "finished") dispatch({ type: "acknowledge", at });
     dispatch({ type: "start", at, id: uuid.v4(), phase, projectId, plannedSeconds: plannedSeconds(phase, durations) });
@@ -74,7 +76,7 @@ export function useTimer() {
 
 /**
  * Mounted once while signed in or in demo mode: on every return to the foreground it finishes an
- * overrun run, restores the native service, pulls the server timer and retries pending uploads.
+ * overrun run, restores the native service, pulls the server timer and user, and retries pending uploads.
  */
 export function useTimerLifecycle() {
   const { signedIn } = useAuth();
@@ -82,6 +84,8 @@ export function useTimerLifecycle() {
   const { tick } = useTimer();
   const { sync } = useSyncSessions();
   const settings = useUpdateSettings();
+  // Loaded here so the time zone and server durations arrive without visiting Settings.
+  useMe();
   const remote = useQuery({
     queryKey: queryKeys.timer,
     enabled: signedIn,

@@ -35,6 +35,8 @@ export function useTimerSettings() {
 const sameDurations = (a: Durations, b: Durations) =>
   (Object.keys(a) as (keyof Durations)[]).every((key) => a[key] === b[key]);
 
+let pushTimer: ReturnType<typeof setTimeout> | undefined;
+
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
   const { signedIn } = useAuth();
@@ -48,7 +50,9 @@ export function useUpdateSettings() {
   });
   const update = (patch: Partial<Durations>) => {
     settingsStore.set((local) => ({ durations: { ...local.durations, ...patch }, pending: true }));
-    if (signedIn) push.mutate();
+    // Stepping a duration taps many times; send one PATCH once the taps settle.
+    clearTimeout(pushTimer);
+    if (signedIn) pushTimer = setTimeout(() => push.mutate(), 800);
   };
   return {
     update,

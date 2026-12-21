@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { buildDemoData } from "@/lib/demo";
 import { signInWithBrowser } from "@/services/authService";
 import { useStore } from "@/state/persisted";
@@ -19,6 +20,13 @@ export function useSignIn() {
       if (token) tokenStore.set(token);
     },
   });
+}
+
+/** Stores a token that arrived through the `pomodoru://auth` deep link. */
+export function useAcceptToken(token: string | undefined) {
+  useEffect(() => {
+    if (token) tokenStore.set(token);
+  }, [token]);
 }
 
 /** Keeps the timer and the unsynced outbox: they belong to the device, and sync on the next sign-in. */

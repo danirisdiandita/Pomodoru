@@ -34,7 +34,7 @@ export default function SettingsScreen() {
       : signOut();
 
   return (
-    <Screen eyebrow="Settings" title={me.data?.name ?? me.data?.email ?? "Settings"}>
+    <Screen eyebrow="Pomodoru" title="Settings">
       <UnsyncedBanner />
       {rejected.count > 0 ? (
         <Card>
