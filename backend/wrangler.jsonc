@@ -1,0 +1,28 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "pomodoru",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-15",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pomodoru",
+      // Placeholder: replace with the id printed by `wrangler d1 create pomodoru` (DEPLOY.md step 2).
+      "database_id": "4ad8bbed-8144-42e1-b91f-d4fe802d5b94",
+      "migrations_dir": "migrations",
+    },
+    {
+      "binding": "pomodoru",
+      "database_name": "pomodoru",
+      "database_id": "4ad8bbed-8144-42e1-b91f-d4fe802d5b94",
+    },
+  ],
+  // Production default. `.dev.vars` switches local dev to AUTH_MODE=dev.
+  // ACCESS_TEAM_DOMAIN and ACCESS_AUD are Worker secrets (see DEPLOY.md).
+  "vars": {
+    "AUTH_MODE": "access",
+  },
+  "observability": {
+    "enabled": true,
+  },
+}

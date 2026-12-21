@@ -1,0 +1,2 @@
+AUTH_MODE=dev
+DEV_JWT_SECRET=local-dev-secret-change-me

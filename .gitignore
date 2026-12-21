@@ -1,0 +1,12 @@
+node_modules
+.wrangler
+.dev.vars
+dist
+target
+mobile/android
+mobile/ios
+.expo
+.audit
+*.log
+.moon/cache
+/backend/google-idp.json
