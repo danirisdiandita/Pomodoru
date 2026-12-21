@@ -1,0 +1,73 @@
+language: typescript
+project:
+  name: backend
+  description: "Cloudflare Worker: Hono + Drizzle + D1"
+tasks:
+  dev:
+    script: "test -f .dev.vars || cp .dev.vars.example .dev.vars; pnpm exec wrangler d1 migrations apply pomodoru --local --force && pnpm exec wrangler dev --port 8787 --ip 0.0.0.0"
+    options:
+      persistent: true
+      cache: false
+      runInCI: false
+  test:
+    command: pnpm exec vitest run
+    inputs:
+      - src/**/*
+      - test/**/*
+      - migrations/**/*
+      - vitest.config.ts
+      - wrangler.jsonc
+      - package.json
+  typecheck:
+    command: pnpm exec tsc --noEmit
+    inputs:
+      - src/**/*
+      - test/**/*
+      - tsconfig.json
+      - "*.config.ts"
+  lint:
+    command: pnpm exec oxlint src test
+    inputs:
+      - src/**/*
+      - test/**/*
+  build:
+    command: pnpm exec wrangler deploy --dry-run --outdir dist
+    inputs:
+      - src/**/*
+      - wrangler.jsonc
+      - package.json
+    outputs:
+      - dist
+  generate-migration:
+    command: pnpm exec drizzle-kit generate
+    inputs:
+      - src/db/schema.ts
+    options:
+      cache: false
+      runInCI: false
+  migrate-local:
+    command: pnpm exec wrangler d1 migrations apply pomodoru --local --force
+    options:
+      cache: false
+      runInCI: false
+  # Touches the real Cloudflare account. Run by hand after `wrangler login`.
+  migrate-remote:
+    command: pnpm exec wrangler d1 migrations apply pomodoru --remote
+    options:
+      cache: false
+      runInCI: false
+      interactive: true
+  # Touches the real Cloudflare account. Run by hand after `wrangler login`.
+  deploy:
+    command: pnpm exec wrangler deploy
+    deps:
+      - migrate-remote
+    options:
+      cache: false
+      runInCI: false
+      interactive: true
+  smoke:
+    command: bash scripts/smoke.sh
+    options:
+      cache: false
+      runInCI: false
