@@ -1,6 +1,6 @@
-//! Linux windowing choices. GNOME's Wayland compositor (mutter) offers clients no way to keep a
-//! window above others: no wlr-layer-shell and no always-on-top request. Through XWayland, mutter
-//! honours `_NET_WM_STATE_ABOVE`. So the app runs on X11 when a DISPLAY exists, unless
+//! Windowing choices. macOS needs none. On Linux, GNOME's Wayland compositor (mutter) offers
+//! clients no way to keep a window above others: no wlr-layer-shell and no always-on-top request.
+//! Through XWayland, mutter honours `_NET_WM_STATE_ABOVE`. So the app runs on X11 when a DISPLAY exists, unless
 //! `POMODORU_WAYLAND=1`, where the mini timer uses layer-shell on compositors that have it.
 
 use std::ffi::OsString;
@@ -13,12 +13,16 @@ static WAYLAND_DISPLAY: OnceLock<Option<OsString>> = OnceLock::new();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Backend {
+    Mac,
     X11,
     Wayland,
 }
 
 /// Call first thing in `main`, before gpui reads the environment.
 pub fn choose_backend() -> Backend {
+    if cfg!(target_os = "macos") {
+        return Backend::Mac;
+    }
     let wayland = std::env::var_os("WAYLAND_DISPLAY");
     WAYLAND_DISPLAY.get_or_init(|| wayland.clone());
     let force_wayland = std::env::var("POMODORU_WAYLAND").as_deref() == Ok("1");
@@ -34,7 +38,8 @@ pub fn choose_backend() -> Backend {
 
 /// Opens a URL in the user's browser with the session's original environment.
 pub fn open_url(url: &str) {
-    let mut command = std::process::Command::new("xdg-open");
+    let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    let mut command = std::process::Command::new(opener);
     command.arg(url);
     if let Some(Some(display)) = WAYLAND_DISPLAY.get() {
         command.env("WAYLAND_DISPLAY", display);

@@ -26,6 +26,7 @@ impl MainView {
         let unsynced = app.outbox.len();
         let rejected = app.rejected.len();
         let backend = match app.backend {
+            crate::platform::Backend::Mac => "macOS: mini timer stays on top",
             crate::platform::Backend::X11 => "X11 (XWayland): mini timer stays on top",
             crate::platform::Backend::Wayland => "Wayland: mini timer uses layer-shell when available",
         };
