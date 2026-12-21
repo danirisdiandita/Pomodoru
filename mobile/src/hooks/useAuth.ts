@@ -42,8 +42,7 @@ export function useLoadDemoData() {
     const demo = buildDemoData(now, timeZone);
     const year = new Date(now).getFullYear();
     queryClient.setQueryData(queryKeys.me, demo.me);
-    queryClient.setQueryData(queryKeys.projects(false), demo.projects);
-    queryClient.setQueryData(queryKeys.projects(true), demo.projects);
+    queryClient.setQueryData(queryKeys.projects, demo.projects);
     for (const { projectId, stats } of demo.stats) queryClient.setQueryData(queryKeys.stats(year, projectId), stats);
     queryClient.setQueryData(queryKeys.sessions(null), {
       pages: [{ items: demo.sessions, nextBefore: null }],

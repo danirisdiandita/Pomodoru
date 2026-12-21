@@ -4,12 +4,14 @@ import { archiveProject, listProjects, upsertProject } from "@/services/projects
 import { useAuth } from "./useAuth";
 import { queryKeys } from "./queryKeys";
 
+/** One request serves every screen: archived projects are filtered out locally unless asked for. */
 export function useProjects({ includeArchived = false }: { includeArchived?: boolean } = {}) {
   const { signedIn } = useAuth();
   return useQuery({
-    queryKey: queryKeys.projects(includeArchived),
+    queryKey: queryKeys.projects,
     enabled: signedIn,
-    queryFn: () => listProjects(includeArchived),
+    queryFn: listProjects,
+    select: (projects) => (includeArchived ? projects : projects.filter((project) => project.archivedAt === null)),
   });
 }
 
@@ -22,7 +24,7 @@ function useInvalidateProjectData() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.allProjects }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects }),
       queryClient.invalidateQueries({ queryKey: queryKeys.allStats }),
     ]);
 }
