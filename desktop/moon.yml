@@ -1,0 +1,27 @@
+language: rust
+project:
+  name: desktop
+  description: "Linux desktop app: Rust + GPUI"
+tasks:
+  dev:
+    command: cargo run
+    options:
+      persistent: true
+      cache: false
+      runInCI: false
+  build:
+    command: cargo build --release
+    inputs:
+      - src/**/*
+      - assets/**/*
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+  test:
+    command: cargo test
+    inputs:
+      - src/**/*
+      - examples/**/*
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml

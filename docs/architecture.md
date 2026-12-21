@@ -10,7 +10,7 @@ pnpm-workspace.yaml      pnpm workspace (backend, mobile, packages/*)
 packages/shared/         @pomodoru/shared: zod schemas, timer state machine, stats math (pure TS, no runtime deps but zod)
 backend/                 Cloudflare Worker: Hono + Drizzle + D1
 mobile/                  Expo (Android only), expo-router, TanStack Query
-desktop/                 Rust + GPUI (Linux only)
+desktop/                 Rust + GPUI (Linux only); gpui from github.com/zed-industries/gpui pinned in desktop/Cargo.toml, Rust toolchain in desktop/rust-toolchain.toml
 docs/architecture.md     this file
 ```
 
