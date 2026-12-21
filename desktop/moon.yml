@@ -22,6 +22,11 @@ tasks:
     options:
       cache: false
       runInCI: false
+  package-macos:
+    command: bash scripts/package-macos.sh
+    options:
+      cache: false
+      runInCI: false
   test:
     command: cargo test
     inputs:
