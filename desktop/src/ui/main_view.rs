@@ -272,7 +272,7 @@ impl Render for MainView {
                     .overflow_y_scroll()
                     .px(px(40.))
                     .py(px(36.))
-                    .child(content),
+                    .child(div().w_full().max_w(px(1000.)).mx_auto().child(content)),
             )
     }
 }

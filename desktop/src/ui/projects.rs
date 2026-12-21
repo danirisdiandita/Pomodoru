@@ -180,7 +180,7 @@ impl MainView {
                     .items_start()
                     .gap(px(24.))
                     .when(has_projects, |d| d.child(list))
-                    .child(div().flex_1().min_w_0().max_w(px(640.)).child(editor)),
+                    .child(div().flex_1().min_w_0().child(editor)),
             )
     }
 

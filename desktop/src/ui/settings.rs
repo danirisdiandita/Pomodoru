@@ -117,7 +117,6 @@ impl MainView {
             .flex()
             .flex_col()
             .gap(px(24.))
-            .max_w(px(760.))
             .child(
                 div()
                     .flex()
