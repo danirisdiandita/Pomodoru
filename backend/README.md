@@ -25,36 +25,13 @@ Local auth is `AUTH_MODE=dev`. Open `http://localhost:8787/auth/login?redirect=p
 | `moon run backend:generate-migration` | `drizzle-kit generate` after a change to `src/db/schema.ts` |
 | `moon run backend:migrate-local` | apply migrations to the local D1 |
 | `moon run backend:migrate-remote` | apply migrations to the real D1 (needs `wrangler login`) |
-| `moon run backend:deploy` | `migrate-remote`, then `wrangler deploy` (needs `wrangler login`) |
+| `moon run backend:deploy` | `migrate-remote`, then `wrangler deploy` (needs `wrangler login`). CI normally does this, see [`DEPLOY.md`](../DEPLOY.md) |
 
 Schema changes go through Drizzle: edit `src/db/schema.ts`, run `generate-migration`, commit the new SQL file in `migrations/`. Wrangler applies them in order and records them in the `d1_migrations` table, locally and remotely.
 
 ## Deploy to Cloudflare
 
-1. Sign in: `pnpm exec wrangler login`.
-2. Create the database: `pnpm exec wrangler d1 create pomodoru`. Copy the printed `database_id` into `wrangler.jsonc`, replacing the placeholder.
-3. Apply the migrations: `moon run backend:migrate-remote`.
-4. Deploy once to get the hostname: `pnpm exec wrangler deploy`. The Worker answers at `https://pomodoru.<your-subdomain>.workers.dev` (or attach a custom domain in the dashboard).
-5. Put Cloudflare Access in front of it (next section), then set its values on the Worker:
-
-   ```bash
-   pnpm exec wrangler secret put ACCESS_TEAM_DOMAIN   # e.g. yourteam.cloudflareaccess.com
-   pnpm exec wrangler secret put ACCESS_AUD           # the application's Audience (AUD) tag
-   ```
-
-   `AUTH_MODE=access` is already the default in `wrangler.jsonc`. With a missing or empty value the Worker answers 500 `{ "error": "invalid auth configuration: ..." }` instead of letting requests through.
-
-## Cloudflare Access (Google sign-in)
-
-In the Cloudflare dashboard, Zero Trust:
-
-1. Settings, Authentication, Login methods: add **Google** and follow its OAuth client steps.
-2. Note the team domain under Settings, Custom Pages (`<team>.cloudflareaccess.com`). That is `ACCESS_TEAM_DOMAIN`.
-3. Access, Applications, Add an application, **Self-hosted**. Application domain is the Worker hostname. Path empty, so `/auth/login` and `/api/*` are both covered. Identity provider is Google only.
-4. Add a policy: action **Allow**, include **Emails** with your Google address.
-5. Save, then copy the application's **Audience (AUD) tag**. That is `ACCESS_AUD`.
-
-Access signs users in before a request reaches the Worker. The Worker still verifies the JWT itself (`cf-access-token` or `Cf-Access-Jwt-Assertion`) against `https://<team>/cdn-cgi/access/certs` with the AUD tag and issuer, so a request that bypasses Access gets 401. `/auth/login` reads the assertion and redirects to the app with it as `?token=`.
+GitHub Actions deploys on every push to `main`. The one-time setup and the rollback steps are in [`DEPLOY.md`](../DEPLOY.md).
 
 ## Client notes
 
