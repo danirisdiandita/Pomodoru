@@ -76,10 +76,10 @@ impl MainView {
         let app = self.app.read(cx);
         let unsynced = app.outbox.len();
         let mini_open = app.mini.is_some();
-        let account = match &app.cache.user {
-            Some(user) => user.email.clone(),
-            None if app.signed_in() => "Signed in".into(),
-            None => "Not signed in".into(),
+        let account = match (&app.cache.user, app.signed_in()) {
+            (Some(user), true) => user.email.clone(),
+            (None, true) => "Signed in".into(),
+            (_, false) => "Not signed in".into(),
         };
         div()
             .w(SIDEBAR_WIDTH)

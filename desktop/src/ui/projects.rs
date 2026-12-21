@@ -78,7 +78,8 @@ impl MainView {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .w(px(380.))
+            .w(px(340.))
+            .flex_none()
             .children(projects.into_iter().map(|project| {
                 let archived = project.archived_at.is_some();
                 let selected = editing.as_ref().is_some_and(|id| id.as_deref() == Some(&project.id));
@@ -178,7 +179,7 @@ impl MainView {
                     .items_start()
                     .gap(px(24.))
                     .child(list)
-                    .child(div().flex_1().child(editor)),
+                    .child(div().flex_1().min_w_0().child(editor)),
             )
     }
 

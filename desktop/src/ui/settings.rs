@@ -20,7 +20,7 @@ impl MainView {
         let settings = app.settings();
         let signed_in = app.signed_in();
         let signing_in = app.signing_in;
-        let email = app.cache.user.as_ref().map(|u| u.email.clone());
+        let email = app.cache.user.as_ref().filter(|_| signed_in).map(|u| u.email.clone());
         let api_url = app.api_url.clone();
         let data_dir = app.store.dir().display().to_string();
         let unsynced = app.outbox.len();
