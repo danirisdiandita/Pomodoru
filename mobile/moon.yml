@@ -1,0 +1,28 @@
+language: typescript
+project:
+  name: mobile
+  description: "Pomodoru Android app: Expo, expo-router, TanStack Query, native timer-service module"
+dependsOn:
+  - shared
+tasks:
+  dev:
+    command: npx expo run:android
+    preset: server
+  typecheck:
+    command: pnpm exec tsc --noEmit
+    inputs:
+      - src/**/*
+      - modules/timer-service/**/*.ts
+      - tsconfig.json
+      - /packages/shared/src/**/*
+  lint:
+    command: pnpm exec oxlint src modules/timer-service/src
+    inputs:
+      - src/**/*
+      - modules/timer-service/src/**/*
+  test:
+    command: pnpm exec vitest run
+    inputs:
+      - src/**/*
+      - vitest.config.mts
+      - /packages/shared/src/**/*

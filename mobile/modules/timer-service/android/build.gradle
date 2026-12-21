@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'id.pomodoru'
+version = '1.0.0'
+
+android {
+  namespace "id.pomodoru.timerservice"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
