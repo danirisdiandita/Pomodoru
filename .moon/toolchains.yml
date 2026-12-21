@@ -1,0 +1,6 @@
+javascript:
+  packageManager: pnpm
+node:
+  version: "22.24.0"
+pnpm:
+  version: "10.15.1"
