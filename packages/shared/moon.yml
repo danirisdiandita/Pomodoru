@@ -1,0 +1,19 @@
+language: typescript
+project:
+  name: shared
+  description: "@pomodoru/shared: zod schemas, timer state machine, stats math"
+tasks:
+  test:
+    command: pnpm exec vitest run
+    inputs:
+      - src/**/*
+      - package.json
+  typecheck:
+    command: pnpm exec tsc --noEmit
+    inputs:
+      - src/**/*
+      - tsconfig.json
+  lint:
+    command: pnpm exec oxlint src
+    inputs:
+      - src/**/*
