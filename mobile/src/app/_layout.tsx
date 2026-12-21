@@ -43,10 +43,10 @@ function Routes() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="project-form" options={{ presentation: "modal" }} />
       </Stack.Protected>
-      <Stack.Screen name="auth" />
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
+      <Stack.Screen name="auth" />
     </Stack>
   );
 }
