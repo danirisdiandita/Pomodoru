@@ -73,6 +73,7 @@ impl MainView {
         let mut projects = app.cache.projects.clone();
         projects.sort_by_key(|p| (p.archived_at.is_some(), p.name.to_lowercase()));
         let editing = self.form.as_ref().map(|f| f.id.clone());
+        let has_projects = !projects.is_empty();
 
         let list = div()
             .flex()
@@ -178,8 +179,8 @@ impl MainView {
                     .flex()
                     .items_start()
                     .gap(px(24.))
-                    .child(list)
-                    .child(div().flex_1().min_w_0().child(editor)),
+                    .when(has_projects, |d| d.child(list))
+                    .child(div().flex_1().min_w_0().max_w(px(640.)).child(editor)),
             )
     }
 
