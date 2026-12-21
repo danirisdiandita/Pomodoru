@@ -15,14 +15,16 @@ pub fn run_finished(phase: Phase, project: Option<String>) {
             ("Break over", "Click Start when you're ready to focus.".to_string())
         }
     };
-    let result = notify_rust::Notification::new()
-        .appname("Pomodoru")
-        .summary(summary)
-        .body(&body)
+    let mut notification = notify_rust::Notification::new();
+    notification.appname("Pomodoru").summary(summary).body(&body);
+    #[cfg(target_os = "macos")]
+    notification.sound_name("Glass");
+    #[cfg(not(target_os = "macos"))]
+    notification
         .icon("alarm-symbolic")
         .sound_name("complete")
-        .urgency(notify_rust::Urgency::Normal)
-        .show();
+        .urgency(notify_rust::Urgency::Normal);
+    let result = notification.show();
     if let Err(err) = result {
         eprintln!("pomodoru: notification failed: {err}");
     }

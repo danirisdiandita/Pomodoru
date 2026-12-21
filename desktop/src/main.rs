@@ -2,6 +2,8 @@ mod app;
 mod notify;
 mod platform;
 mod theme;
+#[cfg(target_os = "macos")]
+mod tray;
 mod ui;
 
 use std::borrow::Cow;
@@ -39,6 +41,8 @@ fn main() {
 
         let app = cx.new(|cx| AppModel::new(Store::from_env(), backend, cx));
         open_main(app.clone(), cx);
+        #[cfg(target_os = "macos")]
+        tray::install(app.clone(), cx);
         if std::env::var("POMODORU_MINI").as_deref() == Ok("1") {
             toggle_mini(app.clone(), cx);
         }
@@ -128,7 +132,12 @@ pub fn toggle_mini(app: Entity<AppModel>, cx: &mut App) {
     };
     let first = match backend {
         Backend::X11 => cx.open_window(options(WindowKind::Normal), build.clone()),
+        #[cfg(target_os = "linux")]
         Backend::Wayland => cx.open_window(options(layer_shell_kind()), build.clone()),
+        #[cfg(not(target_os = "linux"))]
+        Backend::Wayland => cx.open_window(options(WindowKind::Normal), build.clone()),
+        // A pop-up window sits at a level above every normal window.
+        Backend::Mac => cx.open_window(options(WindowKind::PopUp), build.clone()),
     };
     cx.spawn(async move |cx| {
         let handle = match first.await {
@@ -162,6 +171,7 @@ pub fn toggle_mini(app: Entity<AppModel>, cx: &mut App) {
     .detach();
 }
 
+#[cfg(target_os = "linux")]
 fn layer_shell_kind() -> WindowKind {
     use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
     WindowKind::LayerShell(LayerShellOptions {
