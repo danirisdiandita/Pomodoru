@@ -161,14 +161,14 @@ Auth header on every `/api/*` call: `cf-access-token: <jwt>`. (Cloudflare Access
 | GET | `/api/me` | | `User` |
 | PATCH | `/api/me` | partial of `timeZone`, `focusMinutes`, `shortBreakMinutes`, `longBreakMinutes`, `longBreakEvery` | `User` |
 | GET | `/api/projects` | `?includeArchived=1` | `Project[]` |
-| PUT | `/api/projects/:id` | `{ name, description, targetMinutes, weekdays }` | `Project` (upsert, idempotent) |
+| PUT | `/api/projects/:id` | `{ name, description, targetMinutes, weekdays }` | `Project` (upsert, idempotent; 409 if another user owns the id) |
 | DELETE | `/api/projects/:id` | | `Project` with `archivedAt` set (idempotent) |
 | GET | `/api/sessions` | `?projectId&before=<ms>&limit=<1..100, default 30>` | `{ items: FocusSession[], nextBefore: ms \| null }` newest first |
-| POST | `/api/sessions/sync` | `{ sessions: FocusSessionInput[] }` max 200 | `{ syncedIds: string[] }` (upsert by id; a re-sent id overwrites with the same values, so retries converge) |
+| POST | `/api/sessions/sync` | `{ sessions: FocusSessionInput[] }` max 200 | `{ syncedIds: string[] }` (upsert by id; a re-sent id overwrites with the same values, so retries converge). One malformed session fails the batch with 400. A session whose project is not the user's, or whose id another user owns, is left out of `syncedIds` and the rest is stored. |
 | PATCH | `/api/sessions/:id` | `{ description }` | `FocusSession` |
 | GET | `/api/timer` | | `{ state: TimerState \| null }` |
 | PUT | `/api/timer` | `{ state: TimerState }` | `{ state: TimerState }`: the stored one. Stored only if `state.updatedAt` > stored `updatedAt` (last writer wins), so a stale device gets the newer state back. |
-| GET | `/api/stats` | `?year=<yyyy>&projectId=<uuid?>` | `Stats` |
+| GET | `/api/stats` | `?year=<yyyy>&projectId=<uuid?>` | `Stats` (404 if `projectId` is not the user's) |
 
 ## Auth
 
@@ -186,7 +186,7 @@ Clients:
 
 - **Refetch on focus, never poll.** Mobile wires TanStack Query `focusManager` to `AppState` and `onlineManager` to NetInfo. Desktop refetches when a window becomes active. No intervals.
 - **Timer**: every local transition writes local storage first, then `PUT /api/timer` best-effort. On focus, `GET /api/timer` and adopt the server state if its `updatedAt` is newer than the local one.
-- **Sessions**: a finished focus run's session goes into a local outbox, then `POST /api/sessions/sync`. Ids the server returns are removed from the outbox. While the outbox is non-empty the UI shows "You have N unsynced sessions" with a **Sync** button. Sync is also attempted automatically on focus and after each new session.
+- **Sessions**: a finished focus run's session is parsed with `FocusSessionInput`, goes into a local outbox, then `POST /api/sessions/sync`. Ids the server returns are removed from the outbox. Ids sent in a 200 response's batch but missing from `syncedIds` were rejected for ownership and will never sync, so they move to a local rejected list instead of being resent. While the outbox is non-empty the UI shows "You have N unsynced sessions" with a **Sync** button. Sync is also attempted automatically on focus and after each new session.
 - **Projects / stats / sessions list**: TanStack Query cache (mobile persists it), read-only when offline.
 
 ## Mobile background timer
