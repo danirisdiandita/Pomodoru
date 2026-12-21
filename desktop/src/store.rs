@@ -78,6 +78,14 @@ impl Store {
         self.write("outbox.json", &outbox)
     }
 
+    pub fn load_rejected(&self) -> Vec<FocusSessionInput> {
+        self.read("rejected.json").unwrap_or_default()
+    }
+
+    pub fn save_rejected(&self, rejected: &[FocusSessionInput]) -> Result<()> {
+        self.write("rejected.json", &rejected)
+    }
+
     pub fn load_cache(&self) -> Cache {
         self.read("cache.json").unwrap_or_default()
     }
@@ -124,6 +132,26 @@ pub fn upsert_outbox(outbox: &mut Vec<FocusSessionInput>, session: FocusSessionI
         Some(existing) => *existing = session,
         None => outbox.push(session),
     }
+}
+
+/// Applies a 200 sync response: synced ids leave the outbox, and ids that were sent but not synced
+/// (another user's project or id) leave it too and are returned, since resending never helps.
+pub fn settle_sync(
+    outbox: &mut Vec<FocusSessionInput>,
+    sent: &[Id],
+    synced: &[Id],
+) -> Vec<FocusSessionInput> {
+    let mut rejected = vec![];
+    outbox.retain(|s| {
+        if !sent.contains(&s.id) {
+            return true;
+        }
+        if !synced.contains(&s.id) {
+            rejected.push(s.clone());
+        }
+        false
+    });
+    rejected
 }
 
 pub fn write_atomic(path: &Path, bytes: &[u8], mode: Option<u32>) -> Result<()> {
@@ -225,6 +253,14 @@ mod tests {
         upsert_outbox(&mut outbox, session("b", None));
         upsert_outbox(&mut outbox, session("a", Some("edited")));
         assert_eq!(outbox, vec![session("a", Some("edited")), session("b", None)]);
+    }
+
+    #[test]
+    fn settle_sync_moves_unsynced_sent_ids_to_rejected() {
+        let mut outbox = vec![session("a", None), session("b", None), session("c", None)];
+        let rejected = settle_sync(&mut outbox, &["a".into(), "b".into()], &["a".into()]);
+        assert_eq!(rejected, vec![session("b", None)]);
+        assert_eq!(outbox, vec![session("c", None)], "unsent sessions stay queued");
     }
 
     #[test]

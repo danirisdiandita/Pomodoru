@@ -24,6 +24,7 @@ impl MainView {
         let api_url = app.api_url.clone();
         let data_dir = app.store.dir().display().to_string();
         let unsynced = app.outbox.len();
+        let rejected = app.rejected.len();
         let backend = match app.backend {
             crate::platform::Backend::X11 => "X11 (XWayland): mini timer stays on top",
             crate::platform::Backend::Wayland => "Wayland: mini timer uses layer-shell when available",
@@ -102,6 +103,12 @@ impl MainView {
                         )))
                     }),
             )
+            .when(rejected > 0, |d| {
+                d.child(info_row(
+                    "Rejected",
+                    format!("{rejected} session(s) the server refused; kept in rejected.json"),
+                ))
+            })
             .child(info_row("Server", api_url))
             .child(info_row("Local data", data_dir))
             .child(info_row("Display", backend.to_string()));

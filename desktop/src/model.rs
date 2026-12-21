@@ -122,6 +122,38 @@ pub struct FocusSessionInput {
     pub description: Option<String>,
 }
 
+impl FocusSessionInput {
+    /// The checks of the shared zod `FocusSessionInput`. One malformed session fails a whole sync
+    /// batch with 400, so sessions are checked before they enter the outbox.
+    pub fn validate(&self) -> Result<(), String> {
+        if !is_uuid(&self.id) || !is_uuid(&self.project_id) {
+            return Err("id and projectId must be UUIDs".into());
+        }
+        if self.started_at < 0 || self.ended_at < self.started_at {
+            return Err("endedAt is before startedAt".into());
+        }
+        if self.planned_seconds <= 0 || self.focused_seconds < 0 {
+            return Err("durations out of range".into());
+        }
+        if self.focused_seconds > self.planned_seconds {
+            return Err("focusedSeconds exceeds plannedSeconds".into());
+        }
+        if self.description.as_ref().is_some_and(|d| d.chars().count() > 500) {
+            return Err("description is longer than 500 characters".into());
+        }
+        Ok(())
+    }
+}
+
+pub fn is_uuid(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 36
+        && b.iter().enumerate().all(|(i, c)| match i {
+            8 | 13 | 18 | 23 => *c == b'-',
+            _ => c.is_ascii_hexdigit(),
+        })
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct FocusSession {
@@ -264,6 +296,31 @@ mod tests {
         let list: SessionsListResponse =
             serde_json::from_value(json!({ "items": [], "nextBefore": null })).unwrap();
         assert!(list.items.is_empty());
+    }
+
+    #[test]
+    fn session_validation_mirrors_the_zod_schema() {
+        let ok = FocusSessionInput {
+            id: "0b5e0a52-7f43-4c3e-9b7a-3f1f6d1c2a10".into(),
+            project_id: "5d9a3c1e-2b4f-4a6d-8e7c-1a2b3c4d5e6f".into(),
+            started_at: 10,
+            ended_at: 20,
+            planned_seconds: 1500,
+            focused_seconds: 1500,
+            status: SessionStatus::Completed,
+            description: None,
+        };
+        assert_eq!(ok.validate(), Ok(()));
+        let bad = |f: fn(&mut FocusSessionInput)| {
+            let mut s = ok.clone();
+            f(&mut s);
+            s.validate().is_err()
+        };
+        assert!(bad(|s| s.project_id = "p".into()));
+        assert!(bad(|s| s.ended_at = 5));
+        assert!(bad(|s| s.focused_seconds = 1501));
+        assert!(bad(|s| s.planned_seconds = 0));
+        assert!(bad(|s| s.description = Some("x".repeat(501))));
     }
 
     #[test]

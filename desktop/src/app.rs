@@ -24,6 +24,8 @@ pub struct AppModel {
     pub cache: Cache,
     pub timer: TimerState,
     pub outbox: Vec<FocusSessionInput>,
+    /// Sessions the server will never accept (malformed, or not this user's project). Kept for the record.
+    pub rejected: Vec<FocusSessionInput>,
     pub token: Option<String>,
     pub api_url: String,
     pub backend: Backend,
@@ -54,6 +56,7 @@ impl AppModel {
         let mut this = Self {
             timer: store.load_timer().unwrap_or_else(|| TimerState::initial(now_ms())),
             outbox: store.load_outbox(),
+            rejected: store.load_rejected(),
             stats_year: Day::today().year,
             stats_project: None,
             store,
@@ -131,9 +134,17 @@ impl AppModel {
             eprintln!("pomodoru: could not save timer: {err:#}");
         }
         if let Some(session) = result.session {
-            store::upsert_outbox(&mut self.outbox, session);
-            self.save_outbox();
-            self.sync_outbox(cx);
+            match session.validate() {
+                Ok(()) => {
+                    store::upsert_outbox(&mut self.outbox, session);
+                    self.save_outbox();
+                    self.sync_outbox(cx);
+                }
+                Err(err) => {
+                    eprintln!("pomodoru: session {} rejected locally: {err}", session.id);
+                    self.reject(vec![session]);
+                }
+            }
         }
         if finished_now {
             self.announce_finished(cx);
@@ -236,14 +247,15 @@ impl AppModel {
         }
         let state = self.timer.clone();
         self.call(cx, move |api| api.put_timer(&state), |this, stored, cx| {
-            this.adopt_if_newer(stored, cx)
+            // The server answers with what it stored. A different state at least as new as ours
+            // means another device won; an older one means our own later transition is in flight.
+            if stored != this.timer && stored.updated_at() >= this.timer.updated_at() {
+                this.adopt(stored, cx)
+            }
         });
     }
 
-    fn adopt_if_newer(&mut self, server: TimerState, cx: &mut Context<Self>) {
-        if server.updated_at() <= self.timer.updated_at() {
-            return;
-        }
+    fn adopt(&mut self, server: TimerState, cx: &mut Context<Self>) {
         self.timer = server;
         if let Err(err) = self.store.save_timer(&self.timer) {
             eprintln!("pomodoru: could not save timer: {err:#}");
@@ -284,7 +296,7 @@ impl AppModel {
                 this.save_cache();
                 match server_timer {
                     Some(server) if server.updated_at() > this.timer.updated_at() => {
-                        this.adopt_if_newer(server, cx)
+                        this.adopt(server, cx)
                     }
                     Some(server) if server.updated_at() == this.timer.updated_at() => {}
                     _ => this.push_timer(cx),
@@ -317,7 +329,7 @@ impl AppModel {
         }
         self.syncing = true;
         let batch: Vec<_> = self.outbox.iter().take(SYNC_BATCH).cloned().collect();
-        let sent = batch.len();
+        let sent: Vec<Id> = batch.iter().map(|s| s.id.clone()).collect();
         let task = {
             let api = self.api();
             cx.background_spawn(async move { api.sync_sessions(&batch) })
@@ -328,11 +340,12 @@ impl AppModel {
                 this.syncing = false;
                 match result {
                     Ok(ids) => {
-                        this.outbox.retain(|s| !ids.contains(&s.id));
+                        let rejected = store::settle_sync(&mut this.outbox, &sent, &ids);
                         this.save_outbox();
+                        this.reject(rejected);
                         this.notice = None;
                         this.load_stats(cx);
-                        if !ids.is_empty() && sent == SYNC_BATCH {
+                        if !this.outbox.is_empty() {
                             this.sync_outbox(cx);
                         }
                     }
@@ -527,6 +540,16 @@ impl AppModel {
             }
             other => other.to_string(),
         });
+    }
+
+    fn reject(&mut self, sessions: Vec<FocusSessionInput>) {
+        if sessions.is_empty() {
+            return;
+        }
+        self.rejected.extend(sessions);
+        if let Err(err) = self.store.save_rejected(&self.rejected) {
+            eprintln!("pomodoru: could not save rejected sessions: {err:#}");
+        }
     }
 
     fn save_cache(&self) {
