@@ -12,7 +12,11 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use crate::model::{FocusSessionInput, Id, Project, Stats, TimerSettings, User};
 use crate::timer::TimerState;
 
-pub const DEFAULT_API_URL: &str = "http://localhost:8787";
+/// `POMODORU_API_URL` at build time, so a packaged build talks to production without any setup.
+pub const DEFAULT_API_URL: &str = match option_env!("POMODORU_API_URL") {
+    Some(url) => url,
+    None => "http://localhost:8787",
+};
 
 /// Everything cached from the server, plus local choices that survive restarts.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
