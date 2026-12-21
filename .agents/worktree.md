@@ -11,6 +11,12 @@ Overview:
 
 **Never push.** The user pushes `local` to `origin/local` manually.
 
+**The main checkout always stays on `local`, and `local` is always current.** The user opens the main checkout at any time and expects to see the latest finished work there:
+
+- Never switch the main checkout to another branch, and never leave it mid-merge.
+- Merge each finished, verified unit into `local` as soon as it lands. Don't batch merges until the end of a long task. A long-running branch can be merged several times; delete it only after its last merge.
+- After every merge, confirm `git -C <main checkout> branch --show-current` prints `local` and `git status` is clean.
+
 Run all commands from the main checkout (repo root) unless stated otherwise.
 
 ## 1. Ensure the `local` branch exists
@@ -19,7 +25,7 @@ Run all commands from the main checkout (repo root) unless stated otherwise.
 git show-ref --verify --quiet refs/heads/local || git branch local main
 ```
 
-Do not track or push it; the user pushes `local` to `origin/local` manually.
+Never push it; the user pushes `local` to `origin/local` manually.
 
 ## 2. Create a disposable worktree
 
@@ -43,12 +49,12 @@ Worktrees live in `../pomodoru-wt/`, outside the repo, so they never show up in 
 Back in the main checkout:
 
 ```bash
-cd /path/to/pomodoru            # main checkout
-git switch local
+cd /path/to/pomodoru            # main checkout, already on local
+git branch --show-current       # must print local
 git merge --no-ff "$NAME"
 ```
 
-If the main checkout has uncommitted changes that block the switch, stop and tell the user — do not stash or discard their work.
+If the main checkout has uncommitted changes that block the merge, stop and tell the user. Do not stash or discard their work. The one exception: a file whose working-tree content is byte-identical to the version being merged may be restored with `git checkout -- <file>` first, because nothing is lost.
 
 ### On conflicts
 
