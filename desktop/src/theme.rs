@@ -70,7 +70,7 @@ pub const TEXT_COUNTDOWN: Pixels = px(112.);
 pub const TEXT_COUNTDOWN_MINI: Pixels = px(40.);
 
 pub const SIDEBAR_WIDTH: Pixels = px(216.);
-pub const MAIN_WINDOW: (f32, f32) = (1120., 780.);
+pub const MAIN_WINDOW: (f32, f32) = (1200., 800.);
 pub const MAIN_WINDOW_MIN: (f32, f32) = (980., 640.);
 pub const MINI_WINDOW: (f32, f32) = (248., 124.);
 
