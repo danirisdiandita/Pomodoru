@@ -9,3 +9,4 @@ mobile/ios
 .audit
 *.log
 .moon/cache
+/backend/google-idp.json
