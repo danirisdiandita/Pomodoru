@@ -75,7 +75,7 @@ One pure reducer in `packages/shared/src/timer.ts`, mirrored 1:1 in `desktop/src
 type Phase = "focus" | "short_break" | "long_break";
 
 type TimerState =
-  | { status: "idle"; completedFocusCount: number; updatedAt: number }
+  | { status: "idle"; completedFocusCount: number; lastPhase: Phase | null; updatedAt: number }
   | { status: "running"; run: Run; resumedAt: number; updatedAt: number }
   | { status: "paused"; run: Run; updatedAt: number }
   | { status: "finished"; run: Run; endedAt: number; updatedAt: number };
@@ -86,7 +86,7 @@ type Run = {
   projectId: string | null;   // required for focus, null for breaks
   startedAt: number;
   plannedSeconds: number;
-  accumulatedSeconds: number; // elapsed before the current resumedAt
+  accumulatedSeconds: number; // elapsed before the current resumedAt; may be fractional
   description: string | null;
   completedFocusCount: number;// focus runs completed in this cycle before this run
 };
@@ -98,7 +98,7 @@ type TimerEvent =
   | { type: "tick"; at: number }            // moves running -> finished when elapsed >= planned
   | { type: "stop"; at: number }            // running|paused -> idle (abandon)
   | { type: "acknowledge"; at: number }     // finished -> idle (user tapped)
-  | { type: "describe"; text: string | null };
+  | { type: "describe"; at: number; text: string | null };
 ```
 
 Transitions (anything not listed is a no-op returning the same state):
@@ -111,8 +111,14 @@ Transitions (anything not listed is a no-op returning the same state):
 | running | tick, elapsed >= planned | finished (endedAt = resumedAt + remaining) | `completed` session if phase is focus |
 | running/paused | stop | idle | `abandoned` session if phase is focus and focusedSeconds >= 60 |
 | finished | acknowledge | idle | none |
+| running/paused | describe | same status, `run.description = text` | none |
+| finished | describe | finished, `run.description = text` | the same `completed` session again with the new description, if phase is focus (sync upserts by id, so it overwrites) |
 
-`reduce(state, event) => { state, session?: FocusSession-without-localDate }`. Helpers: `elapsedSeconds(state, now)`, `remainingSeconds(state, now)`, `nextPhase(idleState, settings)` returns `long_break` when `completedFocusCount > 0 && completedFocusCount % longBreakEvery === 0` after a focus, `short_break` otherwise, `focus` after any break. `completedFocusCount` increments when a focus run finishes.
+Every transition sets `updatedAt = event.at`; no-ops leave it alone. `start` is a no-op when `plannedSeconds <= 0` or a focus run has no `projectId`. On `stop`, `focusedSeconds = floor(elapsed)` and `endedAt = at`; clients send `tick` before `stop` after returning to the foreground, so an overrun run finishes instead of being abandoned.
+
+Going to idle (acknowledge or stop) sets `lastPhase = run.phase` and `completedFocusCount` to `run.completedFocusCount`, plus 1 if a focus run finished, or to 0 after a long break (finished or stopped). `initialTimerState(now)` is `{ status: "idle", completedFocusCount: 0, lastPhase: null, updatedAt: now }`.
+
+`reduce(state, event) => { state, session?: FocusSession-without-localDate }`. Helpers: `elapsedSeconds(state, now)`, `remainingSeconds(state, now)`, `nextPhase(idleState, settings)` returns, when `lastPhase === "focus"`, `long_break` if `completedFocusCount > 0 && completedFocusCount % longBreakEvery === 0` and `short_break` otherwise; `focus` when `lastPhase` is a break or null. So a stopped focus suggests a short break without counting toward the long one, and a stopped break suggests focus.
 
 Timers never tick in the background. Remaining time is always derived from `resumedAt`, `accumulatedSeconds` and the clock, so a killed process or a phone in Doze resumes correctly.
 
