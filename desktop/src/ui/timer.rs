@@ -42,6 +42,7 @@ impl MainView {
         let every = settings.long_break_every.max(1);
         let done_in_cycle = match &timer {
             TimerState::Idle { completed_focus_count, .. } => *completed_focus_count,
+            TimerState::Finished { run, .. } if run.phase == Phase::Focus => run.completed_focus_count + 1,
             _ => run.as_ref().map(|r| r.completed_focus_count).unwrap_or(0),
         } % every;
         let done_in_cycle = if done_in_cycle == 0 && !idle && phase == Phase::LongBreak {
