@@ -4,7 +4,7 @@ import { Button, Card, Field, Screen, Text } from "@/components/ui";
 import { useSignOut } from "@/hooks/useAuth";
 import { useMe, useTimerSettings, useUpdateSettings } from "@/hooks/useMe";
 import { useApiBaseUrl } from "@/hooks/usePreferences";
-import { useSyncSessions } from "@/hooks/useSyncSessions";
+import { useRejectedSessions, useSyncSessions } from "@/hooks/useSyncSessions";
 import { colors, radius, space } from "@/theme";
 
 type DurationKey = keyof ReturnType<typeof useTimerSettings>["durations"];
@@ -23,6 +23,7 @@ export default function SettingsScreen() {
   const api = useApiBaseUrl();
   const signOut = useSignOut();
   const { unsynced } = useSyncSessions();
+  const rejected = useRejectedSessions();
 
   const confirmSignOut = () =>
     unsynced > 0
@@ -35,6 +36,17 @@ export default function SettingsScreen() {
   return (
     <Screen eyebrow="Settings" title={me.data?.name ?? me.data?.email ?? "Settings"}>
       <UnsyncedBanner />
+      {rejected.count > 0 ? (
+        <Card>
+          <Text variant="label">
+            {rejected.count} {rejected.count === 1 ? "session" : "sessions"} couldn't sync
+          </Text>
+          <Text variant="caption" color={colors.stone}>
+            The server refused them, usually because their project belongs to another account. They won't be retried.
+          </Text>
+          <Button label="Discard" kind="secondary" onPress={rejected.discard} />
+        </Card>
+      ) : null}
 
       <Card>
         <Text variant="subheading">Timer</Text>

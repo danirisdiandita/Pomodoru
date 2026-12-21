@@ -1,6 +1,6 @@
 import type { FocusSessionInput } from "@pomodoru/shared";
 import { describe, expect, it } from "vitest";
-import { addToOutbox, nextBatch, removeSynced, SYNC_BATCH_LIMIT, type Outbox } from "./outbox";
+import { addToOutbox, nextBatch, settleSync, SYNC_BATCH_LIMIT, type Outbox } from "./outbox";
 
 const session = (n: number, description: string | null = null): FocusSessionInput => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -20,17 +20,28 @@ describe("outbox", () => {
     expect(nextBatch(outbox)[0]?.description).toBe("wrote tests");
   });
 
-  it("removes only the ids the server confirmed", () => {
+  it("removes confirmed ids and leaves unsent sessions queued", () => {
+    const sent = [session(1)];
+    const outbox = [...sent, session(2)].reduce<Outbox>(addToOutbox, {});
+    const settled = settleSync(outbox, sent, [sent[0]!.id]);
+    expect(Object.keys(settled.outbox)).toEqual([session(2).id]);
+    expect(settled.rejected).toEqual([]);
+  });
+
+  it("moves sent sessions missing from syncedIds to rejected instead of resending them", () => {
     const sent = [session(1), session(2)];
     const outbox = sent.reduce<Outbox>(addToOutbox, {});
-    expect(Object.keys(removeSynced(outbox, sent, [sent[0]!.id]))).toEqual([sent[1]!.id]);
+    const settled = settleSync(outbox, sent, [sent[0]!.id]);
+    expect(settled.outbox).toEqual({});
+    expect(settled.rejected.map((s) => s.id)).toEqual([sent[1]!.id]);
   });
 
   it("keeps a session that changed while its sync was in flight", () => {
     const sent = [session(1)];
     const edited = addToOutbox(addToOutbox({}, sent[0]!), session(1, "edited"));
-    const left = removeSynced(edited, sent, [sent[0]!.id]);
-    expect(nextBatch(left)[0]?.description).toBe("edited");
+    const settled = settleSync(edited, sent, []);
+    expect(nextBatch(settled.outbox)[0]?.description).toBe("edited");
+    expect(settled.rejected).toEqual([]);
   });
 
   it("sends the oldest sessions first, capped per request", () => {

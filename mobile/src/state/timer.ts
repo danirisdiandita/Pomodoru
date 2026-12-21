@@ -1,9 +1,9 @@
-import { reduce, remainingSeconds, type FocusSessionInput, type TimerEvent, type TimerState } from "@pomodoru/shared";
+import { FocusSessionInput, reduce, remainingSeconds, type TimerEvent, type TimerState } from "@pomodoru/shared";
 import { AppState, Vibration } from "react-native";
 import TimerService from "timer-service";
 import { addToOutbox } from "@/lib/outbox";
 import { phaseLabel } from "@/lib/phase";
-import { outboxStore, timerStore } from "./stores";
+import { outboxStore, rejectedStore, timerStore } from "./stores";
 
 /** Resolves a run's project id to the name shown in the notification. */
 export type ProjectName = (projectId: string | null) => string | null;
@@ -19,8 +19,7 @@ export function applyTimerEvent(event: TimerEvent, projectName: ProjectName): Tr
   const result = reduce(prev, event);
   if (result.state === prev) return null;
   timerStore.set(result.state);
-  const session = result.session;
-  if (session) outboxStore.set((outbox) => addToOutbox(outbox, session));
+  if (result.session) queueSession(result.session);
   if (prev.status === "running" && result.state.status === "finished") {
     // The service's alarm notification rings at endsAt; leave it running so it isn't cancelled
     // by a foreground tick that lands a few milliseconds earlier.
@@ -31,9 +30,20 @@ export function applyTimerEvent(event: TimerEvent, projectName: ProjectName): Tr
   return result;
 }
 
-/** Adopts a state from another device when it is newer (last writer wins, as on the server). */
+/** One malformed session fails a whole sync batch with 400, so it is set aside before it can. */
+function queueSession(session: FocusSessionInput) {
+  const parsed = FocusSessionInput.safeParse(session);
+  if (parsed.success) outboxStore.set((outbox) => addToOutbox(outbox, parsed.data));
+  else rejectedStore.set((rejected) => [...rejected, session]);
+}
+
+/**
+ * Adopts the server's timer unless the local one is newer. `GET` on focus brings another device's
+ * run; `PUT` replies with the stored state, which differs from ours when another device won.
+ */
 export function adoptTimerState(remote: TimerState, projectName: ProjectName): boolean {
-  if (remote.updatedAt <= timerStore.get().updatedAt) return false;
+  const local = timerStore.get();
+  if (remote.updatedAt < local.updatedAt || JSON.stringify(remote) === JSON.stringify(local)) return false;
   timerStore.set(remote);
   syncNativeService(remote, projectName);
   return true;

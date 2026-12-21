@@ -17,6 +17,13 @@ export const outboxStore = persistedStore<Outbox>(
   () => ({}),
 );
 
+/** Sessions the server will never accept (invalid, or a project that isn't the user's). Kept so nothing is silently lost. */
+export const rejectedStore = persistedStore<FocusSessionInput[]>(
+  "rejected-sessions",
+  (raw) => (Array.isArray(raw) ? raw.filter((item): item is FocusSessionInput => typeof item === "object" && item !== null) : null),
+  () => [],
+);
+
 export const Durations = User.pick({
   focusMinutes: true,
   shortBreakMinutes: true,

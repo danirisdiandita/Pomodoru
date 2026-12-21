@@ -10,18 +10,25 @@ export function addToOutbox(outbox: Outbox, session: FocusSessionInput): Outbox 
 }
 
 /**
- * Drops only the synced ids whose entry is still the one that was sent, so a session re-emitted
- * while the request was in flight stays queued for the next sync.
+ * Applies a 200 reply to the outbox. Sent sessions the server confirmed leave; sent sessions it
+ * left out of `syncedIds` were refused for ownership and will never sync, so they come back as
+ * `rejected` instead of being resent. A session re-emitted while the request was in flight is not
+ * the one that was sent, so it stays queued either way.
  */
-export function removeSynced(outbox: Outbox, sent: readonly FocusSessionInput[], syncedIds: readonly string[]): Outbox {
+export function settleSync(
+  outbox: Outbox,
+  sent: readonly FocusSessionInput[],
+  syncedIds: readonly string[],
+): { outbox: Outbox; rejected: FocusSessionInput[] } {
   const synced = new Set(syncedIds);
-  const sentById = new Map(sent.map((session) => [session.id, session]));
-  const next: Record<string, FocusSessionInput> = {};
-  for (const [id, session] of Object.entries(outbox)) {
-    if (synced.has(id) && sentById.get(id) === session) continue;
-    next[id] = session;
+  const next: Record<string, FocusSessionInput> = { ...outbox };
+  const rejected: FocusSessionInput[] = [];
+  for (const session of sent) {
+    if (outbox[session.id] !== session) continue;
+    delete next[session.id];
+    if (!synced.has(session.id)) rejected.push(session);
   }
-  return next;
+  return { outbox: next, rejected };
 }
 
 /** The oldest sessions first, at most one request's worth. */
