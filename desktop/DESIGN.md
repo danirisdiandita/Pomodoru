@@ -51,7 +51,7 @@ Fonts are embedded from `assets/fonts/` and registered at startup. `scripts/font
 | Main | 1200 x 800, min 980 x 640 | Sidebar (`SIDEBAR_WIDTH` 216) plus a scrolling content column, 40 px side padding |
 | Mini timer | 248 x 124, fixed | Countdown, project or phase, play/pause and "open main window". Kept above other windows (see below). |
 
-On macOS the app also adds a menu bar item (`src/tray.rs`): a template tomato icon with the countdown next to it while a run is active (`❚❚` prefix when paused, "Done" when finished). Its menu starts, pauses, resumes and stops the timer, opens the main window or mini timer, and quits.
+On macOS the app also adds a menu bar item (`src/tray.rs`): a template tomato icon with the countdown next to it while a run is active (`❚❚` prefix when paused, "Done" when finished). Its menu starts, pauses, resumes and stops the timer, opens the main window or mini timer, and quits. Closing the main window keeps the app running in the menu bar without a Dock icon. Open Pomodoru, the mini timer's ↗ button or launching the app again brings the window back. Quit Pomodoru (or ⌘Q) quits.
 
 The app runs through XWayland when `DISPLAY` is set, because GNOME's Wayland compositor gives clients no way to stay on top, while it honours `_NET_WM_STATE_ABOVE` for X11 windows. `POMODORU_WAYLAND=1` runs natively on Wayland, where the mini timer uses wlr-layer-shell if the compositor has it and is a normal window otherwise.
 
