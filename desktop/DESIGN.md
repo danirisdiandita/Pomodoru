@@ -51,7 +51,9 @@ Fonts are embedded from `assets/fonts/` and registered at startup. `scripts/font
 | Main | 1200 x 800, min 980 x 640 | Sidebar (`SIDEBAR_WIDTH` 216) plus a scrolling content column, 40 px side padding |
 | Mini timer | 248 x 124, fixed | Countdown, project or phase, play/pause and "open main window". Kept above other windows (see below). |
 
-On macOS the app also adds a menu bar item (`src/tray.rs`): a template tomato icon with the countdown next to it while a run is active (`❚❚` prefix when paused, "Done" when finished). Its menu starts, pauses, resumes and stops the timer, opens the main window or mini timer, and quits. Closing the main window keeps the app running in the menu bar without a Dock icon. Open Pomodoru, the mini timer's ↗ button or launching the app again brings the window back. Quit Pomodoru (or ⌘Q) quits.
+The app also adds a tray item (`src/tray/`): a tomato icon with the countdown next to it while a run is active (`❚❚` prefix when paused, "Done" when finished). Its menu starts, pauses, resumes and stops the timer, opens the main window or mini timer, and quits. On macOS it sits in the menu bar as a template icon (`mac.rs`). On Linux it is a StatusNotifierItem with the countdown as its Ayatana label (`linux.rs`), drawn white for a dark top bar. GNOME shows it only with an AppIndicator extension, which Ubuntu enables by default. With no tray host the item is skipped.
+
+While the tray item shows, closing the main window keeps the app running in it; on macOS the Dock icon goes too. Open Pomodoru, the mini timer's ↗ button or launching the app again brings the window back. On Linux a later launch finds the running app through `instance.sock` in the data directory, asks it to show its window and exits (`src/instance.rs`). Quit Pomodoru (or ⌘Q) quits. Without a tray item, closing the main window quits.
 
 The app runs through XWayland when `DISPLAY` is set, because GNOME's Wayland compositor gives clients no way to stay on top, while it honours `_NET_WM_STATE_ABOVE` for X11 windows. `POMODORU_WAYLAND=1` runs natively on Wayland, where the mini timer uses wlr-layer-shell if the compositor has it and is a normal window otherwise.
 
