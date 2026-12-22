@@ -107,6 +107,7 @@ Then open `https://pomodoru.<subdomain>.workers.dev/auth/login?redirect=pomodoru
 
 - **Android.** On the sign-in screen or in Settings, set the API URL to the Worker URL. To bake it into the APK instead, build with `EXPO_PUBLIC_API_URL=https://pomodoru.<subdomain>.workers.dev`.
 - **Desktop.** Build the `.deb` with `POMODORU_API_URL=https://pomodoru.<subdomain>.workers.dev moon run desktop:package` and install it with `sudo apt install ./desktop/target/debian/pomodoru_*.deb`. The URL is compiled in. Setting `POMODORU_API_URL` when the app starts still overrides it.
+- **macOS.** Build `Pomodoru.app` with `POMODORU_API_URL=https://pomodoru.<subdomain>.workers.dev moon run desktop:package-macos`, then copy it into Applications: `ditto desktop/target/macos/Pomodoru.app /Applications/Pomodoru.app`. The app is ad-hoc signed, so on another Mac the first launch needs right-click, **Open**.
 
 Sign out and sign in again, so each app gets an Access token instead of a dev token.
 
