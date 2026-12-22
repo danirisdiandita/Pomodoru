@@ -9,8 +9,8 @@ mod ui;
 use std::borrow::Cow;
 
 use gpui::{
-    point, px, size, App, AppContext, Bounds, Entity, TitlebarOptions, WindowBounds, WindowKind,
-    WindowOptions,
+    point, px, size, ActivationPolicy, App, AppContext, Bounds, Entity, Global, TitlebarOptions,
+    WindowBounds, WindowKind, WindowOptions,
 };
 use pomodoru::store::Store;
 
@@ -25,7 +25,14 @@ fn main() {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
-    gpui_platform::application().run(move |cx: &mut App| {
+    let application = gpui_platform::application();
+    // Launching the app again from the Dock or Finder while it lives in the menu bar.
+    application.on_reopen(|cx| {
+        if let Some(app) = cx.try_global::<MainApp>().map(|g| g.0.clone()) {
+            show_main(app, cx);
+        }
+    });
+    application.run(move |cx: &mut App| {
         let fonts: Vec<Cow<'static, [u8]>> = vec![
             Cow::Borrowed(include_bytes!("../assets/fonts/Inter-Regular.ttf")),
             Cow::Borrowed(include_bytes!("../assets/fonts/Inter-Medium.ttf")),
@@ -40,6 +47,7 @@ fn main() {
         ui::text_input::bind_keys(cx);
 
         let app = cx.new(|cx| AppModel::new(Store::from_env(), backend, cx));
+        cx.set_global(MainApp(app.clone()));
         open_main(app.clone(), cx);
         #[cfg(target_os = "macos")]
         tray::install(app.clone(), cx);
@@ -54,7 +62,16 @@ fn main() {
                 (app.main_window, app.mini)
             };
             if main.is_some_and(|w| w.window_id() == id) {
-                cx.quit();
+                // On macOS the app keeps running in the menu bar, without a Dock icon.
+                if cfg!(target_os = "macos") {
+                    closed.update(cx, |app, cx| {
+                        app.main_window = None;
+                        cx.notify();
+                    });
+                    cx.set_activation_policy(ActivationPolicy::Accessory);
+                } else {
+                    cx.quit();
+                }
             } else if mini.is_some_and(|w| w.window_id() == id) {
                 closed.update(cx, |app, cx| {
                     app.mini = None;
@@ -65,6 +82,23 @@ fn main() {
         .detach();
         cx.activate(true);
     });
+}
+
+struct MainApp(Entity<AppModel>);
+impl Global for MainApp {}
+
+/// Brings the main window forward, reopening it (and the Dock icon) if it was closed.
+pub fn show_main(app: Entity<AppModel>, cx: &mut App) {
+    match app.read(cx).main_window {
+        Some(main) => {
+            main.update(cx, |_, window, _| window.activate_window()).ok();
+        }
+        None => {
+            cx.set_activation_policy(ActivationPolicy::Regular);
+            open_main(app, cx);
+        }
+    }
+    cx.activate(true);
 }
 
 fn open_main(app: Entity<AppModel>, cx: &mut App) {
