@@ -104,12 +104,7 @@ impl Tray {
                 TimerState::Finished { .. } => app.start_next(cx),
             }),
             STOP => self.app.update(cx, |app, cx| app.stop(cx)),
-            OPEN => {
-                if let Some(main) = self.app.read(cx).main_window {
-                    main.update(cx, |_, window, _| window.activate_window()).ok();
-                }
-                cx.activate(true);
-            }
+            OPEN => crate::show_main(self.app.clone(), cx),
             MINI => crate::toggle_mini(self.app.clone(), cx),
             QUIT => cx.quit(),
             _ => {}

@@ -87,11 +87,8 @@ impl Render for MiniView {
                 TimerState::Finished { .. } => app.start_next(cx),
             })
         }));
-        let open = round_button("mini-open", "↗", false).on_click(cx.listener(|this, _, _, cx| {
-            if let Some(main) = this.app.read(cx).main_window {
-                main.update(cx, |_, window, _| window.activate_window()).ok();
-            }
-        }));
+        let open = round_button("mini-open", "↗", false)
+            .on_click(cx.listener(|this, _, _, cx| crate::show_main(this.app.clone(), cx)));
 
         div()
             .size_full()
