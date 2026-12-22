@@ -1,15 +1,19 @@
 mod app;
+#[cfg(target_os = "linux")]
+mod instance;
 mod notify;
 mod platform;
 mod theme;
-#[cfg(target_os = "macos")]
 mod tray;
 mod ui;
 
 use std::borrow::Cow;
 
+#[cfg(target_os = "linux")]
+use futures::StreamExt;
+
 use gpui::{
-    point, px, size, ActivationPolicy, App, AppContext, Bounds, Entity, Global, TitlebarOptions,
+    point, px, size, ActivationPolicy, App, AppContext, Bounds, Entity, Global, QuitMode, TitlebarOptions,
     WindowBounds, WindowKind, WindowOptions,
 };
 use pomodoru::store::Store;
@@ -25,7 +29,19 @@ fn main() {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
-    let application = gpui_platform::application();
+    let store = Store::from_env();
+    #[cfg(target_os = "linux")]
+    let launches = match instance::claim(store.dir()) {
+        Ok(instance::Claim::Forwarded) => return,
+        Ok(instance::Claim::First(listener)) => Some(instance::launches(listener)),
+        Err(err) => {
+            eprintln!("pomodoru: could not check for a running instance: {err}");
+            None
+        }
+    };
+
+    // The close handler below decides when to quit: not while the tray item is showing.
+    let application = gpui_platform::application().with_quit_mode(QuitMode::Explicit);
     // Launching the app again from the Dock or Finder while it lives in the menu bar.
     application.on_reopen(|cx| {
         if let Some(app) = cx.try_global::<MainApp>().map(|g| g.0.clone()) {
@@ -46,11 +62,20 @@ fn main() {
         }
         ui::text_input::bind_keys(cx);
 
-        let app = cx.new(|cx| AppModel::new(Store::from_env(), backend, cx));
+        let app = cx.new(|cx| AppModel::new(store, backend, cx));
         cx.set_global(MainApp(app.clone()));
         open_main(app.clone(), cx);
-        #[cfg(target_os = "macos")]
         tray::install(app.clone(), cx);
+        #[cfg(target_os = "linux")]
+        if let Some(mut launches) = launches {
+            let app = app.clone();
+            cx.spawn(async move |cx| {
+                while launches.next().await.is_some() {
+                    cx.update(|cx| show_main(app.clone(), cx));
+                }
+            })
+            .detach();
+        }
         if std::env::var("POMODORU_MINI").as_deref() == Ok("1") {
             toggle_mini(app.clone(), cx);
         }
@@ -62,8 +87,8 @@ fn main() {
                 (app.main_window, app.mini)
             };
             if main.is_some_and(|w| w.window_id() == id) {
-                // On macOS the app keeps running in the menu bar, without a Dock icon.
-                if cfg!(target_os = "macos") {
+                // The app keeps running in the tray, and on macOS drops its Dock icon.
+                if tray::is_shown(cx) {
                     closed.update(cx, |app, cx| {
                         app.main_window = None;
                         cx.notify();

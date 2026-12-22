@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+futures = "0.3"
 jiff = "1"
 gpui = { git = "https://github.com/zed-industries/gpui", rev = "ae352876787d0f3ec39592b7ba8fc6186eb4700e", default-features = false, features = ["wayland", "x11"] }
 gpui_platform = { git = "https://github.com/zed-industries/gpui", rev = "ae352876787d0f3ec39592b7ba8fc6186eb4700e", default-features = false, features = ["font-kit", "wayland", "x11"] }
@@ -23,6 +24,8 @@ x11rb = "0.13"
 [target.'cfg(target_os = "macos")'.dependencies]
 # Compiles the Metal shaders at launch, so building needs no Xcode Metal toolchain.
 gpui_platform = { git = "https://github.com/zed-industries/gpui", rev = "ae352876787d0f3ec39592b7ba8fc6186eb4700e", default-features = false, features = ["runtime_shaders"] }
-futures = "0.3"
 keyring = { version = "3", default-features = false, features = ["apple-native"] }
 tray-icon = "0.21"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3", default-features = false, features = ["async-io", "ayatana"] }
