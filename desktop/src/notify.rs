@@ -29,3 +29,15 @@ pub fn run_finished(phase: Phase, project: Option<String>) {
         eprintln!("pomodoru: notification failed: {err}");
     }
 }
+
+/// Tells the user to sign in again: the window may be closed, so the in-app banner alone is easy to miss.
+pub fn session_expired() {
+    let result = notify_rust::Notification::new()
+        .appname("Pomodoru")
+        .summary("Session expired")
+        .body("Sign in again to keep your timer and sessions in sync.")
+        .show();
+    if let Err(err) = result {
+        eprintln!("pomodoru: notification failed: {err}");
+    }
+}

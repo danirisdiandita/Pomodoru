@@ -349,7 +349,7 @@ impl AppModel {
                             this.sync_outbox(cx);
                         }
                     }
-                    Err(err) => this.on_error(err),
+                    Err(err) => this.on_error(err, cx),
                 }
                 cx.notify();
             })
@@ -426,7 +426,7 @@ impl AppModel {
                 }
                 Err(err) => {
                     let message = err.to_string();
-                    this.on_error(err);
+                    this.on_error(err, cx);
                     cx.notify();
                     Err(message)
                 }
@@ -522,7 +522,7 @@ impl AppModel {
                         this.notice = None;
                         apply(this, value, cx);
                     }
-                    Err(err) => this.on_error(err),
+                    Err(err) => this.on_error(err, cx),
                 }
                 cx.notify();
             })
@@ -531,11 +531,19 @@ impl AppModel {
         .detach();
     }
 
-    fn on_error(&mut self, err: ApiError) {
+    fn on_error(&mut self, err: ApiError, cx: &mut Context<Self>) {
         self.notice = Some(match err {
             ApiError::Offline(_) => "Offline. Your timer keeps working; sessions sync later.".into(),
             ApiError::Unauthorized => {
-                self.token = None;
+                // Requests made together all fail; only the first one still sees the token.
+                if self.token.take().is_some() {
+                    let tokens = TokenStore::new(self.store.clone(), &self.api_url);
+                    cx.background_spawn(async move {
+                        tokens.clear();
+                        crate::notify::session_expired();
+                    })
+                    .detach();
+                }
                 "Your session expired. Sign in again to sync.".into()
             }
             other => other.to_string(),

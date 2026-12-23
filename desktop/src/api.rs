@@ -15,7 +15,8 @@ use crate::timer::TimerState;
 pub enum ApiError {
     /// No connection, DNS failure or timeout. The app keeps working from local state.
     Offline(String),
-    /// Missing, expired or rejected token.
+    /// Missing, expired or rejected token. Cloudflare Access answers those with a redirect to its
+    /// sign-in page, so a redirect means this too.
     Unauthorized,
     Status(u16, String),
     Decode(String),
@@ -47,6 +48,7 @@ impl Api {
     pub fn new(base: impl Into<String>, token: Option<String>) -> Self {
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
+            .max_redirects(0)
             .timeout_global(Some(Duration::from_secs(15)))
             .build()
             .into();
@@ -149,7 +151,7 @@ impl Api {
             .map_err(|e| ApiError::Offline(e.to_string()))?;
         match status {
             200..=299 => serde_json::from_str(&text).map_err(|e| ApiError::Decode(e.to_string())),
-            401 | 403 => Err(ApiError::Unauthorized),
+            300..=399 | 401 | 403 => Err(ApiError::Unauthorized),
             _ => Err(ApiError::Status(
                 status,
                 serde_json::from_str::<ErrorResponse>(&text)
@@ -275,9 +277,12 @@ mod tests {
     fn maps_errors() {
         let (base, _seen) = fake_server(vec![
             (401, r#"{"error":"bad token"}"#),
+            // Cloudflare Access answers an expired token with a redirect to its sign-in page.
+            (302, ""),
             (409, r#"{"error":"conflict"}"#),
         ]);
         let api = Api::new(&base, Some("t".into()));
+        assert_eq!(api.me(), Err(ApiError::Unauthorized));
         assert_eq!(api.me(), Err(ApiError::Unauthorized));
         assert_eq!(
             api.projects(),
