@@ -215,14 +215,15 @@ impl MainView {
                         })
                         .when_some(notice, |d, n| d.child(div().text_color(stone()).child(n))),
                 )
-                .when(unsynced > 0, |d| {
+                .when(unsynced > 0 || !signed_in, |d| {
                     d.child(
                         primary_button(
                             "sync-now",
-                            match (syncing, signed_in) {
-                                (true, _) => "Syncing…",
-                                (false, true) => "Sync",
-                                (false, false) => "Sign in to sync",
+                            match (syncing, signed_in, unsynced > 0) {
+                                (true, _, _) => "Syncing…",
+                                (false, true, _) => "Sync",
+                                (false, false, true) => "Sign in to sync",
+                                (false, false, false) => "Sign in",
                             },
                         )
                             .py(px(8.))

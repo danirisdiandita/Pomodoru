@@ -1,14 +1,15 @@
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, ErrorText, Field, Text } from "@/components/ui";
-import { useLoadDemoData, useSignIn } from "@/hooks/useAuth";
+import { useAuth, useLoadDemoData, useSignIn } from "@/hooks/useAuth";
 import { useApiBaseUrl } from "@/hooks/usePreferences";
-import { colors, space } from "@/theme";
+import { colors, radius, space } from "@/theme";
 
 export default function SignInScreen() {
   const signIn = useSignIn();
   const loadDemo = useLoadDemoData();
   const api = useApiBaseUrl();
+  const { sessionExpired } = useAuth();
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -25,6 +26,14 @@ export default function SignInScreen() {
       </View>
 
       <View style={styles.actions}>
+        {sessionExpired ? (
+          <View style={styles.expired}>
+            <Text variant="label">Your session expired</Text>
+            <Text variant="caption" color={colors.stone}>
+              Sign in again to sync. Your timer and unsynced sessions are kept on this phone.
+            </Text>
+          </View>
+        ) : null}
         <Button label="Sign in with Google" busy={signIn.isPending} onPress={() => signIn.mutate()} />
         <ErrorText error={signIn.error} />
         {signIn.data === null && !signIn.isPending ? (
@@ -53,4 +62,5 @@ const styles = StyleSheet.create({
   hero: { marginTop: space.xxxl * 2, gap: space.lg },
   headline: { fontSize: 40, lineHeight: 46 },
   actions: { gap: space.md },
+  expired: { gap: space.xs, padding: space.lg, borderRadius: radius.card, backgroundColor: colors.marigold },
 });

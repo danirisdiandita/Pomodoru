@@ -4,7 +4,7 @@ import { focusManager, MutationCache, onlineManager, QueryCache, QueryClient } f
 import Storage from "expo-sqlite/kv-store";
 import { AppState } from "react-native";
 import { ApiError } from "@/services/apiClient";
-import { tokenStore } from "@/state/stores";
+import { sessionExpiredStore, tokenStore } from "@/state/stores";
 
 // Refetch when the app comes back to the foreground instead of polling (docs/architecture.md, Sync model).
 focusManager.setEventListener((setFocused) => {
@@ -17,7 +17,9 @@ onlineManager.setEventListener((setOnline) =>
 );
 
 function signOutOnUnauthorized(error: unknown) {
-  if (error instanceof ApiError && error.isUnauthorized) tokenStore.set(null);
+  if (!(error instanceof ApiError) || !error.isUnauthorized || tokenStore.get() === null) return;
+  sessionExpiredStore.set(true);
+  tokenStore.set(null);
 }
 
 const DAY = 24 * 60 * 60 * 1000;
