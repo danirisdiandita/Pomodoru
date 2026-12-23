@@ -1,7 +1,7 @@
 import { ErrorResponse } from "@pomodoru/shared";
 import { apiBaseUrl, tokenStore } from "@/state/stores";
 
-export type ApiErrorKind = "network" | "http" | "invalid-response";
+export type ApiErrorKind = "network" | "unauthorized" | "http" | "invalid-response";
 
 export class ApiError extends Error {
   constructor(
@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 
   get isUnauthorized(): boolean {
-    return this.status === 401;
+    return this.kind === "unauthorized";
   }
 }
 
@@ -45,6 +45,7 @@ export async function apiFetch<T>(path: string, schema: Schema<T>, { method = "G
     throw new ApiError("network", `Can't reach ${apiBaseUrl()}: ${(error as Error).message}`);
   }
 
+  if (signedOut(response)) throw new ApiError("unauthorized", "Your session expired. Sign in again.", response.status);
   const json: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
     const message = ErrorResponse.safeParse(json).data?.error ?? `${method} ${path} failed`;
@@ -53,4 +54,13 @@ export async function apiFetch<T>(path: string, schema: Schema<T>, { method = "G
   const parsed = schema.safeParse(json);
   if (!parsed.success) throw new ApiError("invalid-response", `Unexpected response from ${method} ${path}`, response.status);
   return parsed.data;
+}
+
+/**
+ * Cloudflare Access answers an expired token with a redirect to its HTML sign-in page, and fetch
+ * follows it. The API itself only ever replies with JSON and never redirects.
+ */
+function signedOut(response: Response): boolean {
+  if (response.status === 401 || response.status === 403) return true;
+  return response.redirected || (response.headers.get("content-type") ?? "").includes("text/html");
 }

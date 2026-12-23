@@ -2,12 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { buildDemoData } from "@/lib/demo";
 import { signInWithBrowser } from "@/services/authService";
 import { useStore } from "@/state/persisted";
-import { tokenStore } from "@/state/stores";
+import { sessionExpiredStore, tokenStore } from "@/state/stores";
 import { queryKeys } from "./queryKeys";
 
 export function useAuth() {
   const token = useStore(tokenStore);
-  return { signedIn: token !== null };
+  const sessionExpired = useStore(sessionExpiredStore);
+  return { signedIn: token !== null, sessionExpired };
 }
 
 export function useSignIn() {
@@ -25,6 +26,7 @@ export function useSignIn() {
 export function useSignOut() {
   const queryClient = useQueryClient();
   return () => {
+    sessionExpiredStore.set(false);
     tokenStore.set(null);
     queryClient.clear();
   };

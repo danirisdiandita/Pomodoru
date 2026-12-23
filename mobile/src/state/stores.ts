@@ -1,7 +1,7 @@
 import { FocusSessionInput, initialTimerState, TimerState, User } from "@pomodoru/shared";
 import * as SecureStore from "expo-secure-store";
 import type { Outbox } from "@/lib/outbox";
-import { persistedStore, type Store } from "./persisted";
+import { memoryStore, persistedStore, type Store } from "./persisted";
 
 export const timerStore = persistedStore("timer", (raw) => TimerState.safeParse(raw).data ?? null, () =>
   initialTimerState(Date.now()),
@@ -73,6 +73,9 @@ export function apiBaseUrl(): string {
 }
 
 const TOKEN_KEY = "pomodoru.token";
+
+/** True when the server rejected the token, so the sign-in screen can say why it is showing. */
+export const sessionExpiredStore = memoryStore(false);
 
 /** The access token lives in the Android keystore via expo-secure-store, never in SQLite. */
 export const tokenStore: Store<string | null> = (() => {
